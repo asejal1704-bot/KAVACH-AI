@@ -1,0 +1,13 @@
+# Private API keys
+backend/.env
+
+# Python virtual environment
+venv/
+backend/venv/
+
+# Python cache
+__pycache__/
+*.pyc
+
+# Local database
+backend/kavach.db

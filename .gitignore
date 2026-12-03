@@ -1,0 +1,15 @@
+# Python
+venv/
+backend/venv/
+__pycache__/
+*.pyc
+
+# Secrets
+backend/.env
+
+# Database
+backend/kavach.db
+
+# Node
+node_modules/
+frontend/node_modules/
