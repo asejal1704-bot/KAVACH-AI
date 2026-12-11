@@ -1,15 +1,31 @@
-# Python
+﻿# Python
 venv/
 backend/venv/
 __pycache__/
-*.pyc
+*.py[cod]
 
 # Secrets
+.env
+.env.*
+!.env.example
 backend/.env
 
 # Database
-backend/kavach.db
+*.db
+*.sqlite3
 
 # Node
 node_modules/
 frontend/node_modules/
+
+# Android Studio
+.idea/
+**/.idea/
+*.iml
+
+# Gradle
+.gradle/
+**/build/
+local.properties
+
+**/gradle-daemon-jvm.properties
