@@ -1,5 +1,4 @@
-
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
@@ -22,7 +21,10 @@
 
     .logo {
       text-align: center;
-      font-size: 30px;
+      font-size: 27px;
+      font-weight: 800;
+      color: #f06bea;
+      letter-spacing: 3px;
     }
 
     h2 {
@@ -50,8 +52,20 @@
 
     .status strong {
       display: block;
-      color: #53d69a;
       margin-bottom: 7px;
+      font-size: 12px;
+    }
+
+    .status-online {
+      color: #53d69a;
+    }
+
+    .status-offline {
+      color: #ff647e;
+    }
+
+    .status-checking {
+      color: #ffbf69;
     }
 
     .status p {
@@ -71,23 +85,32 @@
 </head>
 
 <body>
-  <div class="logo">🛡️</div>
-  <h2>KAVACH</h2>
+
+  <div class="logo">KAVACH</div>
+
+  <h2>PROTECTION SYSTEM</h2>
 
   <p class="subtitle">
     AI-Powered Internship Fraud Detection & Alert System
   </p>
 
   <div class="status">
-    <strong>● PROTECTION ACTIVE</strong>
-    <p>
-      Internship-related links are checked before opening
-      when KAVACH can access its analysis service.
+
+    <strong id="backend-status" class="status-checking">
+      CHECKING CONNECTION...
+    </strong>
+
+    <p id="backend-description">
+      Connecting to KAVACH security service.
     </p>
+
   </div>
 
   <p class="footer">
     Stay Alert. Stay Protected.
   </p>
+
+  <script src="popup.js"></script>
+
 </body>
 </html>
