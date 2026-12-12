@@ -3,6 +3,8 @@ from fastapi import FastAPI, Depends, HTTPException
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.orm import Session
 from urllib.parse import urlparse
+from fastapi.middleware.cors import CORSMiddleware
+
 import json
 import re
 
@@ -11,7 +13,8 @@ from verification import verify_company
 from risk_questions import get_required_information
 from database import Base, engine, get_db
 from models import ScanHistory
-from fastapi.middleware.cors import CORSMiddleware
+from page_extractor import extract_page_information
+
 
 Base.metadata.create_all(bind=engine)
 
@@ -19,8 +22,10 @@ Base.metadata.create_all(bind=engine)
 app = FastAPI(
     title="KAVACH API",
     description="AI-Powered Internship Fraud Detection and Alert System",
-    version="1.3.0"
+    version="1.4.0"
 )
+
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://localhost:5173"],
@@ -29,8 +34,30 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-class InternshipRequest(BaseModel):
 
+class ExtractRequest(BaseModel):
+    url: str = Field(..., max_length=1000)
+
+    @field_validator("url")
+    @classmethod
+    def validate_url(cls, value):
+        value = value.strip()
+
+        parsed = urlparse(
+            value if "://" in value else "https://" + value
+        )
+
+        if (
+            parsed.scheme not in ["http", "https"]
+            or not parsed.hostname
+            or "." not in parsed.hostname
+        ):
+            raise ValueError("Please provide a valid website URL.")
+
+        return value
+
+
+class InternshipRequest(BaseModel):
     url: str = Field(default="", max_length=1000)
     company_name: str = Field(default="", max_length=255)
     internship_role: str = Field(default="", max_length=255)
@@ -43,7 +70,6 @@ class InternshipRequest(BaseModel):
     @field_validator("url")
     @classmethod
     def validate_url(cls, value):
-
         value = value.strip()
 
         if not value:
@@ -65,7 +91,6 @@ class InternshipRequest(BaseModel):
     @field_validator("recruiter_email")
     @classmethod
     def validate_email(cls, value):
-
         value = value.strip()
 
         if value and not re.fullmatch(
@@ -82,7 +107,6 @@ def get_safety_actions(risk_level):
     risk_level = (risk_level or "").upper()
 
     if risk_level == "LOW":
-
         return {
             "risk_level": "LOW",
             "priority": "ROUTINE_CHECKS",
@@ -99,7 +123,6 @@ def get_safety_actions(risk_level):
         }
 
     elif risk_level == "MEDIUM":
-
         return {
             "risk_level": "MEDIUM",
             "priority": "VERIFY_BEFORE_PROCEEDING",
@@ -118,7 +141,6 @@ def get_safety_actions(risk_level):
         }
 
     elif risk_level == "HIGH":
-
         return {
             "risk_level": "HIGH",
             "priority": "STOP_AND_VERIFY",
@@ -151,7 +173,6 @@ def get_safety_actions(risk_level):
 
 @app.get("/")
 def home():
-
     return {
         "application": "KAVACH",
         "message": "Welcome to KAVACH!",
@@ -162,11 +183,23 @@ def home():
 
 @app.get("/health")
 def health_check():
-
     return {
         "status": "healthy",
         "application": "KAVACH"
     }
+
+
+@app.post("/extract")
+def extract_page(request: ExtractRequest):
+    try:
+        result = extract_page_information(request.url)
+        return result
+
+    except Exception:
+        raise HTTPException(
+            status_code=500,
+            detail="Could not extract webpage information."
+        )
 
 
 @app.post("/analyze")
@@ -174,16 +207,8 @@ def analyze(
     request: InternshipRequest,
     db: Session = Depends(get_db)
 ):
-
     try:
-
-        result = analyze_internship(
-            url=request.url,
-            company_name=request.company_name,
-            offer_text=request.offer_text,
-            recruiter_details=request.recruiter_details
-        )
-
+        # 1. Verify company and recruiter information first
         verification_result = verify_company(
             company_name=request.company_name,
             recruiter_name=request.recruiter_name,
@@ -191,14 +216,26 @@ def analyze(
             contact_info=request.contact_info
         )
 
+        # 2. Pass verification result to the risk detector
+        result = analyze_internship(
+            url=request.url,
+            company_name=request.company_name,
+            offer_text=request.offer_text,
+            recruiter_details=request.recruiter_details,
+            verification_result=verification_result
+        )
+
+        # 3. Get information requirements using updated risk level
         information_requirements = get_required_information(
             result["risk_level"]
         )
 
+        # 4. Get safety actions using updated risk level
         safety_actions = get_safety_actions(
             result["risk_level"]
         )
 
+        # 5. Save scan in database
         analysis = ScanHistory(
             url=request.url,
             company_name=request.company_name,
@@ -219,6 +256,7 @@ def analyze(
         db.commit()
         db.refresh(analysis)
 
+        # 6. Return API response
         return {
             "application": "KAVACH",
             "scan_id": analysis.id,
@@ -230,7 +268,6 @@ def analyze(
         }
 
     except Exception:
-
         db.rollback()
 
         raise HTTPException(
@@ -243,7 +280,6 @@ def analyze(
 def get_scan_history(
     db: Session = Depends(get_db)
 ):
-
     scans = (
         db.query(ScanHistory)
         .order_by(ScanHistory.id.desc())
@@ -253,7 +289,6 @@ def get_scan_history(
     history = []
 
     for scan in scans:
-
         history.append({
             "id": scan.id,
             "url": scan.url,
@@ -286,13 +321,11 @@ def get_single_scan(
     scan_id: int,
     db: Session = Depends(get_db)
 ):
-
     scan = db.query(ScanHistory).filter(
         ScanHistory.id == scan_id
     ).first()
 
     if not scan:
-
         raise HTTPException(
             status_code=404,
             detail="Scan not found"
@@ -357,4 +390,3 @@ def get_single_scan(
             "It does not guarantee that an internship is genuine or fraudulent."
         )
     }
-
