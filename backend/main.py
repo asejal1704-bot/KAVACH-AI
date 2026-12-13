@@ -1,12 +1,15 @@
 
+
+import json
+import os
+import re
+
+from urllib.parse import urlparse
+
 from fastapi import FastAPI, Depends, HTTPException
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.orm import Session
-from urllib.parse import urlparse
 from fastapi.middleware.cors import CORSMiddleware
-
-import json
-import re
 
 from detector import analyze_internship
 from verification import verify_company
@@ -26,10 +29,24 @@ app = FastAPI(
 )
 
 
+# CORS CONFIGURATION
+frontend_urls = os.getenv("FRONTEND_URL", "")
+
+allowed_origins = [
+    "http://localhost:5173"
+]
+
+allowed_origins.extend(
+    url.strip().rstrip("/")
+    for url in frontend_urls.split(",")
+    if url.strip()
+)
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173"],
-    allow_credentials=True,
+    allow_origins=allowed_origins,
+    allow_origin_regex=r"https://.*\.vercel\.app|chrome-extension://[a-p]{32}",
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -208,7 +225,6 @@ def analyze(
     db: Session = Depends(get_db)
 ):
     try:
-        # 1. Verify company and recruiter information first
         verification_result = verify_company(
             company_name=request.company_name,
             recruiter_name=request.recruiter_name,
@@ -216,7 +232,6 @@ def analyze(
             contact_info=request.contact_info
         )
 
-        # 2. Pass verification result to the risk detector
         result = analyze_internship(
             url=request.url,
             company_name=request.company_name,
@@ -225,17 +240,14 @@ def analyze(
             verification_result=verification_result
         )
 
-        # 3. Get information requirements using updated risk level
         information_requirements = get_required_information(
             result["risk_level"]
         )
 
-        # 4. Get safety actions using updated risk level
         safety_actions = get_safety_actions(
             result["risk_level"]
         )
 
-        # 5. Save scan in database
         analysis = ScanHistory(
             url=request.url,
             company_name=request.company_name,
@@ -256,7 +268,6 @@ def analyze(
         db.commit()
         db.refresh(analysis)
 
-        # 6. Return API response
         return {
             "application": "KAVACH",
             "scan_id": analysis.id,
