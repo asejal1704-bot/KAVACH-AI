@@ -26,7 +26,7 @@ private val HistoryCard = Color(0xFF21172B)
 private val HistoryPink = Color(0xFFE85AAE)
 private val HistoryPurple = Color(0xFF9B72E8)
 
-private const val HISTORY_API_URL = "http://127.0.0.1:8000/history"
+private const val HISTORY_API_URL = "http://10.0.2.2:8000/history"
 
 data class ScanHistoryItem(
     val id: Int,
@@ -756,3 +756,4 @@ fun DetailText(
         )
     }
 }
+
